@@ -45,7 +45,7 @@ Furto (sem violência) aparece nos detalhes, mas não muda o nível. A análise 
 Precisa só de **Python 3** (o site é estático: HTML, CSS e JavaScript).
 
 ```bash
-git clone https://github.com/<seu-usuario>/imoveis-sao-paulo.git
+git clone https://github.com/lucaslsf11/imoveis-sao-paulo.git
 cd imoveis-sao-paulo
 python -m http.server 8765
 ```
