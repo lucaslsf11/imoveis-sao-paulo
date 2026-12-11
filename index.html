@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mapa de Imóveis — São Paulo</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+  <link rel="stylesheet" href="css/estilo.css?v=11" />
+</head>
+<body>
+  <aside id="painel">
+    <header>
+      <h1>Imóveis em São Paulo</h1>
+      <p class="aviso">Imóveis reais da Caixa · segurança calculada com boletins de ocorrência da SSP-SP.</p>
+      <p id="atualizado" class="atualizado"></p>
+    </header>
+
+    <section class="filtros">
+      <label>Fonte dos imóveis
+        <select id="f-fonte">
+          <option value="Caixa">Reais — Caixa Econômica Federal</option>
+          <option value="Demonstração">Demonstração (fictícios)</option>
+          <option value="">Todas</option>
+        </select>
+      </label>
+
+      <label>Buscar
+        <input id="f-busca" type="search" placeholder="Bairro, rua, estação…" />
+      </label>
+
+      <label>Preço máximo do imóvel: <b id="v-preco">até R$ 1.500.000</b>
+        <input id="f-preco-max" type="range" min="0" max="1500000" step="25000" value="1500000" />
+      </label>
+
+      <label>Preço mínimo (R$)
+        <input id="f-preco-min" type="number" step="50000" min="0" placeholder="0" />
+      </label>
+
+      <div class="linha">
+        <label>Tipo
+          <select id="f-tipo">
+            <option value="">Todos</option>
+            <option>Apartamento</option>
+            <option>Casa</option>
+          </select>
+        </label>
+        <label>Quartos (mín.)
+          <select id="f-quartos">
+            <option value="0">Qualquer</option>
+            <option value="1">1+</option><option value="2">2+</option>
+            <option value="3">3+</option><option value="4">4+</option>
+          </select>
+        </label>
+      </div>
+
+      <label>Região
+        <select id="f-bairro"><option value="">Todas as regiões</option></select>
+      </label>
+
+      <div class="linhas-metro">
+        <span>Linhas de metrô consideradas</span>
+        <label class="chip-linha"><input class="f-linha" type="checkbox" value="1-Azul" checked /><i style="background:#0455A1"></i>Azul</label>
+        <label class="chip-linha"><input class="f-linha" type="checkbox" value="2-Verde" checked /><i style="background:#007E5E"></i>Verde</label>
+        <label class="chip-linha"><input class="f-linha" type="checkbox" value="4-Amarela" checked /><i style="background:#FFD400"></i>Amarela</label>
+      </div>
+
+      <label>Distância máx. do metrô: <b id="v-metro">sem limite</b>
+        <input id="f-metro" type="range" min="200" max="3000" step="100" value="3000" />
+      </label>
+
+      <label>Segurança do local
+        <select id="f-seg">
+          <option value="0">Todos os locais (perigosos sinalizados)</option>
+          <option value="2">Esconder os muito perigosos (nível 1)</option>
+          <option value="3">Esconder perigosos (níveis 1 e 2)</option>
+          <option value="4">Só locais seguros (níveis 4 e 5)</option>
+        </select>
+      </label>
+      <details class="seg-ajuda">
+        <summary>Como a segurança é calculada?</summary>
+        <p>Contamos os crimes registrados num raio de 500 m de cada local nos últimos 12 meses:
+          <b>roubo</b> vale 1, <b>furto</b> vale 0,5 e <b>homicídio/latrocínio</b> vale 10.
+          O local é comparado com o resto da cidade:</p>
+        <ul id="seg-explica"></ul>
+      </details>
+
+      <div class="linha">
+        <label>Ordenar por
+          <select id="f-ordem">
+            <option value="nota">Melhor nota</option>
+            <option value="preco">Menor preço</option>
+            <option value="m2">Menor preço/m²</option>
+            <option value="metro">Mais perto do metrô</option>
+            <option value="desconto">Maior desconto</option>
+            <option value="seguranca">Mais seguro</option>
+          </select>
+        </label>
+        <button id="limpar" type="button">Limpar filtros</button>
+      </div>
+
+      <div class="camadas">
+        <label class="check"><input id="c-metro" type="checkbox" checked /> Linhas de metrô</label>
+        <label class="check"><input id="c-perigo" type="checkbox" checked /> Mapa de calor da criminalidade</label>
+      </div>
+    </section>
+
+    <div id="contador"></div>
+    <ul id="lista"></ul>
+  </aside>
+
+  <main id="area-mapa">
+    <div id="mapa"></div>
+
+    <!-- Painel de detalhes do imóvel (abre ao clicar) -->
+    <section id="detalhe" hidden>
+      <button id="fechar-detalhe" type="button" aria-label="Fechar">✕</button>
+      <div class="galeria">
+        <img id="foto-principal" alt="Foto do imóvel" />
+        <button class="nav-foto" id="foto-ant" type="button" aria-label="Foto anterior">‹</button>
+        <button class="nav-foto" id="foto-prox" type="button" aria-label="Próxima foto">›</button>
+        <span id="foto-contador"></span>
+        <span class="selo-ilustrativa">Foto ilustrativa</span>
+      </div>
+      <div id="miniaturas"></div>
+      <div id="detalhe-conteudo"></div>
+    </section>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js"></script>
+  <script>
+    // carrega sempre a versão mais nova dos arquivos (os dados mudam toda semana)
+    for (const f of ["imoveis_caixa", "criminalidade", "atualizacao", "dados", "logica", "app"])
+      document.write(`<script src="js/${f}.js?t=${Date.now()}"><\/script>`);
+  </script>
+</body>
+</html>

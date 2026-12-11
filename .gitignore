@@ -1,0 +1,16 @@
+# Arquivos brutos baixados (grandes demais para o GitHub: planilhas da SSP têm ~200 MB).
+# São baixados de novo por scripts/atualizar_dados.py (externos/: ver scripts/analisar_distritos.py)
+dados_brutos/*.xlsx
+dados_brutos/*.csv
+dados_brutos/*.parcial
+dados_brutos/downloads.json
+dados_brutos/status.json
+dados_brutos/externos/
+
+# Python
+__pycache__/
+*.pyc
+
+# Sistema
+.DS_Store
+Thumbs.db
