@@ -58,7 +58,7 @@ Os dados já processados (`js/imoveis_caixa.js` e `js/criminalidade.js`) estão 
 
 ```bash
 pip install python-calamine     # leitor das planilhas da SSP
-python scripts/atualizar_dados.py
+python scripts/atualizar_dados.py                  # ou: --minimo-dias 7 (só se passou 1 semana)
 ```
 
 O script:

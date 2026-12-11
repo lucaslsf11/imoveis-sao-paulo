@@ -1,6 +1,8 @@
 """
 Atualiza TODOS os dados do mapa (rodado toda semana pela tarefa agendada):
 
+  Uso: python scripts/atualizar_dados.py [--minimo-dias 7]
+
   1) Imóveis: baixa a lista atual da Caixa (SP) e reimporta
      (endereços novos são geocodificados; os antigos vêm do cache).
   2) Criminalidade: baixa as planilhas de boletins de ocorrência da SSP-SP
@@ -64,7 +66,29 @@ def baixar(url, destino, tentativas=40, tamanho=None):
     tmp.replace(destino)
 
 
+def dias_desde_ultima_atualizacao(agora=None):
+    """Dias desde a última verificação, lida de js/atualizacao.js (que vai junto no Git).
+    Sem registro, devolve None (precisa atualizar)."""
+    arq = RAIZ / "js" / "atualizacao.js"
+    if not arq.exists():
+        return None
+    texto = arq.read_text(encoding="utf-8")
+    try:
+        dados = json.loads(texto[texto.index("{"):texto.rindex("}") + 1])
+        ultima = dt.datetime.fromisoformat(dados["verificado"])
+    except (ValueError, KeyError):
+        return None
+    return ((agora or dt.datetime.now()) - ultima).total_seconds() / 86400
+
+
 def main():
+    # --minimo-dias N: só atualiza se a última atualização tiver N dias ou mais
+    if "--minimo-dias" in sys.argv:
+        minimo = float(sys.argv[sys.argv.index("--minimo-dias") + 1])
+        dias = dias_desde_ultima_atualizacao()
+        if dias is not None and dias < minimo:
+            print(f"NADA A FAZER: dados atualizados há {dias:.1f} dias (mínimo {minimo:g}).")
+            return
     BRUTOS.mkdir(exist_ok=True)
     meta = json.loads(META.read_text(encoding="utf-8")) if META.exists() else {}
     agora = dt.datetime.now().isoformat(timespec="minutes")
