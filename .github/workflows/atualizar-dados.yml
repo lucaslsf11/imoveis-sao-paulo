@@ -1,15 +1,11 @@
 name: Atualizar dados
 
-# Toda segunda-feira às 07:00 (Brasília) baixa a lista da Caixa e os boletins da SSP-SP,
-# recalcula o mapa e publica. Também dá para rodar à mão na aba Actions.
+# Toda segunda-feira às 07:00 (Brasília) baixa os boletins da SSP-SP, recalcula os níveis
+# de segurança e publica. Também dá para rodar à mão na aba Actions.
 on:
   schedule:
     - cron: "0 10 * * 1"
   workflow_dispatch:
-    inputs:
-      minimo_dias:
-        description: "Só atualiza se a última atualização tiver pelo menos N dias (0 = força)"
-        default: "0"
 
 permissions:
   contents: write
@@ -51,10 +47,12 @@ jobs:
           curl -fsSL --retry 3 -A "Mozilla/5.0" -o dados_brutos/externos/populacao_distritos.htm \
             "https://drive.prefeitura.sp.gov.br/cidade/secretarias/upload/chamadas/314_01_censo_r5-sub-distr_pop-abs_1950-2022_final_1715805085.htm"
 
-      - name: Atualizar imóveis e criminalidade
+      - name: Atualizar criminalidade
         env:
           PYTHONIOENCODING: utf-8
-        run: python scripts/atualizar_dados.py --minimo-dias "${{ inputs.minimo_dias || '6' }}"
+        # A Caixa recusa downloads vindos do GitHub (HTTP 403): os imóveis são atualizados
+        # pela tarefa local no computador; aqui só a criminalidade da SSP-SP.
+        run: python scripts/atualizar_dados.py --pular-caixa
 
       - name: Guardar planilhas da SSP para a próxima vez
         if: hashFiles('dados_brutos/*.xlsx') != ''
@@ -85,11 +83,11 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add js/imoveis_caixa.js js/criminalidade.js js/atualizacao.js dados_brutos/geocache.json dados_brutos/distritos_stats.json
+          git add js/criminalidade.js dados_brutos/distritos_stats.json
           if git diff --cached --quiet; then
             echo "Nada mudou."
           else
-            git commit -m "Atualização dos dados ($(date +%F))"
+            git commit -m "Atualização da criminalidade ($(date +%F))"
             git pull --rebase origin main
             git push origin HEAD:main
           fi

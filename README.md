@@ -1,5 +1,10 @@
 # 🏠 Imóveis em São Paulo
 
+[![Testes](https://github.com/lucaslsf11/imoveis-sao-paulo/actions/workflows/testes.yml/badge.svg)](https://github.com/lucaslsf11/imoveis-sao-paulo/actions/workflows/testes.yml)
+[![Atualizar dados](https://github.com/lucaslsf11/imoveis-sao-paulo/actions/workflows/atualizar-dados.yml/badge.svg)](https://github.com/lucaslsf11/imoveis-sao-paulo/actions/workflows/atualizar-dados.yml)
+
+### 👉 [Abrir o mapa](https://lucaslsf11.github.io/imoveis-sao-paulo/)
+
 Mapa interativo para encontrar **imóveis à venda na cidade de São Paulo** perto do metrô e em lugares realmente seguros, com até R$ 1,5 milhão.
 
 ![Captura de tela do mapa](docs/captura.jpg)
@@ -56,6 +61,10 @@ Os dados já processados (`js/imoveis_caixa.js` e `js/criminalidade.js`) estão 
 
 ## 🔄 Atualizar os dados
 
+**Automático:** o GitHub Actions ([`atualizar-dados.yml`](.github/workflows/atualizar-dados.yml)) roda toda segunda-feira às 7h (Brasília), baixa os dados novos, roda os testes e publica. O site no GitHub Pages se atualiza sozinho. Para rodar na hora: aba **Actions → Atualizar dados → Run workflow**.
+
+**Manual**, no seu computador:
+
 ```bash
 pip install python-calamine     # leitor das planilhas da SSP
 python scripts/atualizar_dados.py                  # ou: --minimo-dias 7 (só se passou 1 semana)
@@ -80,9 +89,10 @@ python scripts/analisar_distritos.py
 
 ```bash
 python -m unittest discover tests      # importação da Caixa e da SSP (Python)
+node tests/rodar_testes_node.js        # lógica do mapa (JavaScript)
 ```
 
-A lógica do mapa (filtros, nota, metrô, níveis de segurança, mapa de calor, cores das ruas) é testada no navegador. Com o servidor ligado, abra **http://localhost:8765/tests/testes.html**.
+A lógica do mapa (filtros, nota, metrô, níveis de segurança, mapa de calor, cores das ruas) também pode ser testada no navegador: com o servidor ligado, abra **http://localhost:8765/tests/testes.html**. Os dois conjuntos rodam no GitHub Actions a cada envio ([`testes.yml`](.github/workflows/testes.yml)).
 
 ## 📁 Estrutura
 
@@ -103,6 +113,7 @@ scripts/
   analisar_distritos.py    estatísticas por distrito
 tests/                     testes Python e página de testes JS
 docs/analise-seguranca.md  análise completa do critério de segurança
+.github/workflows/         testes a cada envio + atualização semanal
 ```
 
 ## 📚 Fontes de dados

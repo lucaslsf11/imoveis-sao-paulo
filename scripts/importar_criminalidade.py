@@ -200,6 +200,7 @@ def main():
         "mediana": med, "multiplos": MULTIPLOS, "limites": limites, "niveis": niveis,
         "raioGravesM": RAIO_GRAVES_M, "homicidiosAlerta": HOMICIDIOS_ALERTA,
         "periodo": {"inicio": inicio.isoformat(), "fim": fim.isoformat()},
+        "geradoEm": dt.datetime.now().isoformat(timespec="minutes"),
         "totais": {"roubos": totais[0], "furtos": totais[1], "graves": totais[2]},
         "celulas": {f"{i},{j}": c for (i, j), c in celulas.items()},
     }

@@ -1,7 +1,8 @@
 """
 Atualiza TODOS os dados do mapa (rodado toda semana pela tarefa agendada):
 
-  Uso: python scripts/atualizar_dados.py [--minimo-dias 7]
+  Uso: python scripts/atualizar_dados.py [--minimo-dias 7] [--pular-caixa] [--pular-ssp]
+  (no computador: --pular-ssp; no GitHub Actions: --pular-caixa)
 
   1) Imóveis: baixa a lista atual da Caixa (SP) e reimporta
      (endereços novos são geocodificados; os antigos vêm do cache).
@@ -66,16 +67,23 @@ def baixar(url, destino, tentativas=40, tamanho=None):
     tmp.replace(destino)
 
 
+def ler_status():
+    """Datas da última atualização, guardadas em js/atualizacao.js (que vai junto no Git)."""
+    arq = RAIZ / "js" / "atualizacao.js"
+    if not arq.exists():
+        return {}
+    texto = arq.read_text(encoding="utf-8")
+    try:
+        return json.loads(texto[texto.index("{"):texto.rindex("}") + 1])
+    except ValueError:
+        return {}
+
+
 def dias_desde_ultima_atualizacao(agora=None):
     """Dias desde a última verificação, lida de js/atualizacao.js (que vai junto no Git).
     Sem registro, devolve None (precisa atualizar)."""
-    arq = RAIZ / "js" / "atualizacao.js"
-    if not arq.exists():
-        return None
-    texto = arq.read_text(encoding="utf-8")
     try:
-        dados = json.loads(texto[texto.index("{"):texto.rindex("}") + 1])
-        ultima = dt.datetime.fromisoformat(dados["verificado"])
+        ultima = dt.datetime.fromisoformat(ler_status()["verificado"])
     except (ValueError, KeyError):
         return None
     return ((agora or dt.datetime.now()) - ultima).total_seconds() / 86400
@@ -92,20 +100,40 @@ def main():
     BRUTOS.mkdir(exist_ok=True)
     meta = json.loads(META.read_text(encoding="utf-8")) if META.exists() else {}
     agora = dt.datetime.now().isoformat(timespec="minutes")
-    status = json.loads((RAIZ / "dados_brutos" / "status.json").read_text(encoding="utf-8")) \
-        if (RAIZ / "dados_brutos" / "status.json").exists() else {}
+    status = ler_status()
 
     # ---------- 1) imóveis da Caixa ----------
-    print("== Imóveis (Caixa) ==")
-    baixar(URL_CAIXA, BRUTOS / "Lista_imoveis_SP.csv")
-    import importar_caixa
-    importar_caixa.main()
-    status["imoveis"] = agora
+    # --pular-caixa: o site da Caixa recusa servidores de fora (ex.: GitHub Actions)
+    if "--pular-caixa" in sys.argv:
+        print("== Imóveis (Caixa): pulado ==")
+    else:
+        print("== Imóveis (Caixa) ==")
+        baixar(URL_CAIXA, BRUTOS / "Lista_imoveis_SP.csv")
+        import importar_caixa
+        importar_caixa.main()
+        status["imoveis"] = agora
 
     # ---------- 2) criminalidade (SSP-SP) ----------
+    # --pular-ssp: a criminalidade é atualizada pelo GitHub Actions (workflow atualizar-dados)
+    if "--pular-ssp" in sys.argv:
+        print("== Criminalidade (SSP-SP): pulado ==")
+    else:
+        atualizar_criminalidade(meta, status, agora)
+
+    # A data em js/atualizacao.js é da tarefa local (imóveis). O GitHub Actions (--pular-caixa)
+    # não mexe nela; a data dos crimes fica dentro de js/criminalidade.js (geradoEm).
+    if "--pular-caixa" not in sys.argv:
+        status["verificado"] = agora
+        (BRUTOS / "status.json").write_text(json.dumps(status), encoding="utf-8")
+        (RAIZ / "js" / "atualizacao.js").write_text(
+            f"// Gerado por scripts/atualizar_dados.py\nconst ATUALIZACAO = {json.dumps(status)};\n", encoding="utf-8")
+    print("Atualização concluída:", status)
+
+
+def atualizar_criminalidade(meta, status, agora):
     print("== Criminalidade (SSP-SP) ==")
     ano = dt.date.today().year
-    mudou = False
+    mudou, disponiveis = False, 0
     for a in (ano - 1, ano):
         url = URL_SSP.format(ano=a)
         destino = BRUTOS / f"SPDadosCriminais_{a}.xlsx"
@@ -114,6 +142,7 @@ def main():
         except Exception as e:
             print(f"  {a}: indisponível ({e})")
             continue
+        disponiveis += 1
         if destino.exists() and meta.get(url) == cab:
             print(f"  {a}: sem mudanças desde o último download")
             continue
@@ -122,6 +151,8 @@ def main():
         meta[url] = cab
         mudou = True
     META.write_text(json.dumps(meta, indent=1), encoding="utf-8")
+    if not disponiveis:
+        raise RuntimeError("site da SSP-SP indisponível (nenhuma planilha respondeu)")
 
     saida_crimes = RAIZ / "js" / "criminalidade.js"
     if mudou or not saida_crimes.exists():
@@ -130,12 +161,6 @@ def main():
         status["crimes"] = agora
     else:
         print("  níveis de segurança mantidos (dados da SSP não mudaram)")
-    status["verificado"] = agora
-
-    (BRUTOS / "status.json").write_text(json.dumps(status), encoding="utf-8")
-    (RAIZ / "js" / "atualizacao.js").write_text(
-        f"// Gerado por scripts/atualizar_dados.py\nconst ATUALIZACAO = {json.dumps(status)};\n", encoding="utf-8")
-    print("Atualização concluída:", status)
 
 
 if __name__ == "__main__":

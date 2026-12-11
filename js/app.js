@@ -348,9 +348,11 @@ document.querySelectorAll(".f-linha").forEach((c) => c.addEventListener("change"
       `<li class="fonte-dados">O mapa de calor só pinta os níveis 1 e 2. Análise completa em docs/analise-seguranca.md.</li>` +
       `<li class="fonte-dados">Fonte: boletins de ocorrência da SSP-SP, ${fmtData(CRIMES.periodo.inicio)} a ${fmtData(CRIMES.periodo.fim)}.</li>`;
   }
-  if (typeof ATUALIZACAO !== "undefined") {
+  {
     const d = (s) => (s ? new Date(s).toLocaleDateString("pt-BR") : "—");
-    $("atualizado").textContent = `Dados atualizados: imóveis ${d(ATUALIZACAO.imoveis)} · crimes ${d(ATUALIZACAO.crimes)}`;
+    const imoveis = typeof ATUALIZACAO !== "undefined" ? ATUALIZACAO.imoveis : null;
+    const crimes = TEM_CRIMES ? CRIMES.geradoEm || (typeof ATUALIZACAO !== "undefined" && ATUALIZACAO.crimes) : null;
+    $("atualizado").textContent = `Dados atualizados: imóveis ${d(imoveis)} · crimes ${d(crimes)}`;
   }
 
   // tipos de imóvel a partir dos dados
