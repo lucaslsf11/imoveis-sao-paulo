@@ -1,0 +1,95 @@
+name: Atualizar dados
+
+# Toda segunda-feira às 07:00 (Brasília) baixa a lista da Caixa e os boletins da SSP-SP,
+# recalcula o mapa e publica. Também dá para rodar à mão na aba Actions.
+on:
+  schedule:
+    - cron: "0 10 * * 1"
+  workflow_dispatch:
+    inputs:
+      minimo_dias:
+        description: "Só atualiza se a última atualização tiver pelo menos N dias (0 = força)"
+        default: "0"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: atualizar-dados
+  cancel-in-progress: false
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar leitor de planilhas
+        run: pip install python-calamine
+
+      # As planilhas da SSP têm ~200 MB cada; guardadas em cache, só são baixadas de novo se mudarem.
+      - name: Recuperar planilhas da SSP já baixadas
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            dados_brutos/*.xlsx
+            dados_brutos/downloads.json
+          key: ssp-${{ github.run_id }}
+          restore-keys: ssp-
+
+      - name: Baixar limites e população dos distritos (para a análise por distrito)
+        continue-on-error: true
+        run: |
+          mkdir -p dados_brutos/externos
+          curl -fsSL --retry 3 -o dados_brutos/externos/distritos-sp.geojson \
+            https://raw.githubusercontent.com/codigourbano/distritos-sp/master/distritos-sp.geojson
+          curl -fsSL --retry 3 -A "Mozilla/5.0" -o dados_brutos/externos/populacao_distritos.htm \
+            "https://drive.prefeitura.sp.gov.br/cidade/secretarias/upload/chamadas/314_01_censo_r5-sub-distr_pop-abs_1950-2022_final_1715805085.htm"
+
+      - name: Atualizar imóveis e criminalidade
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python scripts/atualizar_dados.py --minimo-dias "${{ inputs.minimo_dias || '6' }}"
+
+      - name: Guardar planilhas da SSP para a próxima vez
+        if: hashFiles('dados_brutos/*.xlsx') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            dados_brutos/*.xlsx
+            dados_brutos/downloads.json
+          key: ssp-${{ github.run_id }}
+
+      - name: Recalcular tabela por distrito
+        continue-on-error: true
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          if [ -f dados_brutos/ocorrencias_capital.csv ] && [ -f dados_brutos/externos/populacao_distritos.htm ]; then
+            python scripts/analisar_distritos.py
+          else
+            echo "Criminalidade não mudou ou faltam arquivos externos; tabela por distrito mantida."
+          fi
+
+      - name: Testes
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python -m unittest discover tests
+
+      - name: Publicar dados novos
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add js/imoveis_caixa.js js/criminalidade.js js/atualizacao.js dados_brutos/geocache.json dados_brutos/distritos_stats.json
+          if git diff --cached --quiet; then
+            echo "Nada mudou."
+          else
+            git commit -m "Atualização dos dados ($(date +%F))"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi

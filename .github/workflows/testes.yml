@@ -1,0 +1,28 @@
+name: Testes
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Testes Python (importação da Caixa e da SSP)
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python -m unittest discover tests -v
+
+      - name: Testes JavaScript (lógica do mapa)
+        run: node tests/rodar_testes_node.js
