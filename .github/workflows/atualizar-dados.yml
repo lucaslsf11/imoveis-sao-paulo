@@ -17,6 +17,8 @@ concurrency:
 jobs:
   atualizar:
     runs-on: ubuntu-latest
+    env:
+      TZ: America/Sao_Paulo
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4

@@ -61,7 +61,10 @@ Os dados já processados (`js/imoveis_caixa.js` e `js/criminalidade.js`) estão 
 
 ## 🔄 Atualizar os dados
 
-**Automático:** o GitHub Actions ([`atualizar-dados.yml`](.github/workflows/atualizar-dados.yml)) roda toda segunda-feira às 7h (Brasília), baixa os dados novos, roda os testes e publica. O site no GitHub Pages se atualiza sozinho. Para rodar na hora: aba **Actions → Atualizar dados → Run workflow**.
+**Automático**, em duas partes:
+
+- **Criminalidade (SSP-SP):** o GitHub Actions ([`atualizar-dados.yml`](.github/workflows/atualizar-dados.yml)) roda toda segunda-feira às 7h (Brasília), baixa as planilhas novas, roda os testes e publica. O site no GitHub Pages se atualiza sozinho. Para rodar na hora: aba **Actions → Atualizar dados → Run workflow**.
+- **Imóveis (Caixa):** o site da Caixa recusa downloads vindos dos servidores do GitHub (HTTP 403). Por isso essa parte roda no computador, com `python scripts/atualizar_dados.py --pular-ssp --minimo-dias 7`, que só atualiza se a última atualização tiver uma semana ou mais, e depois é enviada com `git push`.
 
 **Manual**, no seu computador:
 
